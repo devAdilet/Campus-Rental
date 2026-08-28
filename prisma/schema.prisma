@@ -1,0 +1,110 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// 1. Пользователи
+model User {
+  id             String    @id @default(uuid())
+  email          String    @unique
+  fullName       String    @map("full_name")
+  avatarUrl      String?   @map("avatar_url")
+  campusLocation String    @map("campus_location")
+  rating         Float     @default(5.0)
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  // Связи
+  listings        Listing[]
+  bookings        Booking[]
+  reviewsGiven    Review[]  @relation("Reviewer")
+  reviewsReceived Review[]  @relation("Target")
+
+  @@map("users")
+}
+
+// 2. Категории
+model Category {
+  id       Int       @id @default(autoincrement())
+  name     String    @unique
+  slug     String    @unique
+  listings Listing[]
+
+  @@map("categories")
+}
+
+// 3. Объявления
+model Listing {
+  id             String         @id @default(uuid())
+  ownerId        String         @map("owner_id")
+  categoryId     Int            @map("category_id")
+  title          String
+  description    String
+  dailyRateCents Int            @map("daily_rate_cents")
+  depositCents   Int            @default(0) @map("deposit_cents")
+  status         String         @default("active")
+  createdAt      DateTime       @default(now()) @map("created_at")
+
+  // Связи
+  owner    User           @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  category Category       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  images   ListingImage[]
+  bookings Booking[]
+
+  @@map("listings")
+}
+
+// 4. Фотографии объявлений
+model ListingImage {
+  id         String  @id @default(uuid())
+  listingId  String  @map("listing_id")
+  imageUrl   String  @map("image_url")
+  isPrimary  Boolean @default(false) @map("is_primary")
+  orderIndex Int     @default(0) @map("order_index")
+
+  // Связи
+  listing Listing @relation(fields: [listingId], references: [id], onDelete: Cascade)
+
+  @@map("listing_images")
+}
+
+// 5. Бронирования
+model Booking {
+  id              String   @id @default(uuid())
+  listingId       String   @map("listing_id")
+  renterId        String   @map("renter_id")
+  startDate       DateTime @map("start_date")
+  endDate         DateTime @map("end_date")
+  totalPriceCents Int      @map("total_price_cents")
+  status          String   @default("pending")
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  // Связи
+  listing Listing  @relation(fields: [listingId], references: [id], onDelete: Restrict)
+  renter  User     @relation(fields: [renterId], references: [id], onDelete: Restrict)
+  reviews Review[]
+
+  @@map("bookings")
+}
+
+// 6. Отзывы
+model Review {
+  id         String   @id @default(uuid())
+  bookingId  String   @map("booking_id")
+  reviewerId String   @map("reviewer_id")
+  targetId   String   @map("target_id")
+  rating     Int
+  comment    String?
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  // Связи
+  booking  Booking @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  reviewer User    @relation("Reviewer", fields: [reviewerId], references: [id])
+  target   User    @relation("Target", fields: [targetId], references: [id])
+
+  @@unique([bookingId, reviewerId])
+  @@map("reviews")
+}
